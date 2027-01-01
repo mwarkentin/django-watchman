@@ -16,8 +16,9 @@ import django
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
+from django.db import OperationalError, connections
 from django.test import TestCase as DjangoTestCase
-from django.test.client import RequestFactory
+from django.test.client import Client, RequestFactory
 from django.test.utils import override_settings
 from django.urls import clear_url_caches
 
@@ -411,6 +412,20 @@ class TestPing(unittest.TestCase):
         # again afterwards so overridden settings don't leak into other modules
         reload_settings()
         self.addCleanup(reload_settings)
+
+    def test_atomic_requests_does_not_open_database_connections(self):
+        for path in ("/ping/", "/dashboard/"):
+            with (
+                self.subTest(path=path),
+                patch.dict(connections.settings["default"], ATOMIC_REQUESTS=True),
+                patch.object(
+                    connections["default"],
+                    "ensure_connection",
+                    side_effect=OperationalError("database offline"),
+                ),
+                patch("watchman.views.get_checks", return_value=[]),
+            ):
+                self.assertEqual(Client().get(path).status_code, 200)
 
     def test_returns_pong(self):
         request = RequestFactory().get("/")
