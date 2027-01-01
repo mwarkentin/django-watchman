@@ -147,6 +147,7 @@ def bare_status(request: HttpRequest) -> HttpResponse:
     return HttpResponse(status=http_code, content_type="text/plain")
 
 
+@non_atomic_requests
 def ping(request: HttpRequest) -> HttpResponse:
     """Return a plain-text ``pong`` response.
 
